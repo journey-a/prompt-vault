@@ -234,7 +234,7 @@ async function doSearch() {
           </div>
         </div>
         <button class="adopt-btn mt-3 text-xs px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition"
-          data-id="${esc(e.id)}" data-query="${esc(q)}">采用这条</button>
+          data-id="${esc(e.id)}" data-query="${esc(q)}">我用了</button>
       </div>`;
     }).join("");
   } catch (err) {
@@ -346,13 +346,13 @@ async function openPrompt(id) {
       </div>
       <div class="flex items-center gap-2 mb-4 flex-wrap">
         ${(e.tags || []).map(t => `<span class="text-xs px-2 py-0.5 rounded-full border border-stone-200 text-stone-500">${esc(t)}</span>`).join("")}
-        <span class="text-xs text-stone-400 ml-auto">★ ${e.rating} · 用 ${e.usage_count} 次</span>
+        <span id="modal-usage" data-rating="${e.rating}" class="text-xs text-stone-400 ml-auto">★ ${e.rating} · 用 ${e.usage_count} 次</span>
       </div>
       ${vars ? `<div class="text-sm text-stone-500 mb-3">变量：${vars}</div>` : ""}
       <pre class="whitespace-pre-wrap bg-stone-50 rounded-xl p-4 text-sm leading-relaxed mono text-stone-700 border border-stone-200">${esc(e.content)}</pre>
       <div class="mt-5 flex gap-3">
         <button id="modal-copy" class="px-4 py-2 rounded-lg bg-white hover:bg-stone-50 border border-stone-200 text-sm transition">复制正文</button>
-        <button id="modal-adopt" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-sm font-medium transition">采用这条</button>
+        <button id="modal-adopt" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-sm font-medium transition">我用了</button>
       </div>`;
     document.getElementById("modal-copy").onclick = () => copyText(e.content);
     document.getElementById("modal-adopt").onclick = () => adopt(e.id, "");
@@ -371,10 +371,21 @@ document.getElementById("search-results").addEventListener("click", (e) => {
 });
 
 async function adopt(id, query) {
+  const btn = document.getElementById("modal-adopt");
+  if (btn) { btn.disabled = true; btn.textContent = "记录中…"; }
   try {
     const r = await api(`/api/prompts/${id}/use`, { method: "POST", body: JSON.stringify({ query }) });
-    alert("已记录采用 ✓（累计使用 " + r.usage_count + " 次）");
-  } catch (err) { alert(err.message); }
+    // 实时更新弹窗里的「用 N 次」，不弹 alert 打断
+    const usageEl = document.getElementById("modal-usage");
+    if (usageEl) usageEl.textContent = `★ ${usageEl.dataset.rating || ""} · 用 ${r.usage_count} 次`;
+    if (btn) { btn.textContent = "已记录 ✓"; setTimeout(() => { btn.textContent = "我用了"; btn.disabled = false; }, 1200); }
+    // 若统计页可见，实时刷新它的「总使用」和「最近采用」
+    const statsView = document.getElementById("view-stats");
+    if (statsView && !statsView.classList.contains("hidden")) loadStats();
+  } catch (err) {
+    if (btn) { btn.disabled = false; btn.textContent = "我用了"; }
+    alert(err.message);
+  }
 }
 
 /* ---------- 录入 ---------- */
