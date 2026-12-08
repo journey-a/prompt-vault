@@ -523,12 +523,16 @@ class PromptStore:
             return conn.execute("SELECT COUNT(*) FROM adoption_events").fetchone()[0]
 
     def list_events(self, limit: int = 50, entry_id: str | None = None) -> List[AdoptionEvent]:
-        sql = "SELECT * FROM adoption_events"
+        sql = (
+            "SELECT ae.*, p.name AS name "
+            "FROM adoption_events ae "
+            "LEFT JOIN prompts p ON p.id = ae.entry_id"
+        )
         params: list = []
         if entry_id:
-            sql += " WHERE entry_id = ?"
+            sql += " WHERE ae.entry_id = ?"
             params.append(entry_id)
-        sql += " ORDER BY id DESC LIMIT ?"
+        sql += " ORDER BY ae.id DESC LIMIT ?"
         params.append(limit)
         with self._conn() as conn:
             rows = conn.execute(sql, params).fetchall()
@@ -539,6 +543,7 @@ class PromptStore:
                 task_id=r["task_id"],
                 query=r["query"],
                 action=r["action"],
+                name=r["name"] or "",
                 created_at=r["created_at"],
             )
             for r in rows

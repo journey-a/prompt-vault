@@ -534,11 +534,16 @@ async function loadStats() {
       </div>`).join("") || '<p class="text-stone-400 text-sm">暂无数据</p>';
 
     const evs = await api("/api/events?limit=10");
-    document.getElementById("recent-events").innerHTML = evs.map(ev => `
+    document.getElementById("recent-events").innerHTML = evs.map(ev => {
+      const name = ev.name || "";
+      const q = ev.query || "";
+      const label = q ? `<span class="text-stone-700 font-medium">${esc(name)}</span> · <span class="text-stone-400">搜「${esc(q)}」</span>` : `<span class="text-stone-700 font-medium">${esc(name)}</span>`;
+      return `
       <div class="flex items-center justify-between text-sm py-1.5 border-b border-stone-100 last:border-0">
-        <span class="text-stone-500">${esc(ev.query || "（直接采用）")}</span>
+        <span class="text-stone-500">${label}</span>
         <span class="text-xs text-stone-400 mono">${(ev.created_at || "").slice(0, 16).replace("T", " ")}</span>
-      </div>`).join("") || '<p class="text-stone-400 text-sm">暂无数据</p>';
+      </div>`;
+    }).join("") || '<p class="text-stone-400 text-sm">暂无数据</p>';
   } catch (err) {
     document.getElementById("stats-cards").innerHTML = `<p class="text-red-500">${esc(err.message)}</p>`;
   }

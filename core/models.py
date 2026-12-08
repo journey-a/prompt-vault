@@ -143,6 +143,7 @@ class AdoptionEvent(BaseModel):
     task_id: str = ""
     query: str = ""
     action: str = "adopt"
+    name: str = ""
     created_at: str = Field(default_factory=utcnow)
 
 
