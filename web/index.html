@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prompt Vault · 个人提示词资产库</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root { color-scheme: light; }
+  body { font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; font-size: 14px; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #d9cfc0; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #c7bba8; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  .fade-in { animation: fadeIn .3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .glow { box-shadow: 0 0 0 1px rgba(217,119,6,.3), 0 8px 32px -12px rgba(217,119,6,.28); }
+  .mono { font-family: "JetBrains Mono", "SF Mono", Consolas, monospace; }
+  textarea { resize: vertical; }
+</style>
+</head>
+<body class="bg-[#faf6ef] text-stone-800 min-h-screen antialiased">
+
+<!-- 顶部导航 -->
+<header class="sticky top-0 z-40 backdrop-blur-md bg-[#faf6ef]/85 border-b border-stone-200/80">
+  <div class="max-w-6xl mx-auto px-5 h-14 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center font-bold text-white text-sm">P</div>
+      <span class="font-semibold tracking-tight text-stone-900">Prompt Vault</span>
+      <span class="text-xs text-stone-500">个人提示词资产库</span>
+    </div>
+    <nav class="flex items-center gap-1 text-sm">
+      <button data-tab="search" class="tab px-3.5 py-1.5 rounded-lg font-medium transition">检索</button>
+      <button data-tab="library" class="tab px-3.5 py-1.5 rounded-lg font-medium transition">库</button>
+      <button data-tab="create" class="tab px-3.5 py-1.5 rounded-lg font-medium transition">录入</button>
+      <button data-tab="stats" class="tab px-3.5 py-1.5 rounded-lg font-medium transition">统计</button>
+      <button id="token-btn" class="ml-2 px-3 py-1.5 rounded-lg text-xs text-stone-500 hover:bg-stone-100 transition">设置 Token</button>
+    </nav>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-5 py-8">
+
+  <!-- ============ 检索页 ============ -->
+  <section id="view-search" class="view">
+    <div class="mb-8 text-center">
+      <h1 class="text-2xl font-bold tracking-tight mb-2 text-stone-900">你现在想干什么？</h1>
+      <p class="text-sm text-stone-500">输入意图，混合检索会在你的提示词库里找到最合适的写法</p>
+    </div>
+    <div class="relative max-w-2xl mx-auto">
+      <input id="search-input" type="text" placeholder="例如：给老板写周报、面试自我介绍、review 同事的代码…"
+        class="w-full h-14 pl-5 pr-24 rounded-2xl bg-white border border-stone-200 focus:border-amber-500 focus:outline-none transition text-lg placeholder:text-stone-400 shadow-sm glow">
+      <button id="search-btn" class="absolute right-2 top-2 h-10 px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-white font-medium transition shadow-sm">
+        检索
+      </button>
+    </div>
+    <div id="search-results" class="mt-10"></div>
+  </section>
+
+  <!-- ============ 库页 ============ -->
+  <section id="view-library" class="view hidden">
+    <div class="flex items-center justify-between mb-6">
+      <h1 class="text-xl font-bold text-stone-900">提示词库</h1>
+      <button onclick="exportMd()" class="px-4 py-2 rounded-lg bg-white hover:bg-stone-50 border border-stone-200 text-sm transition">导出 Markdown</button>
+    </div>
+    <div id="cat-filter" class="flex flex-wrap gap-2 mb-6"></div>
+    <div id="task-groups" class="space-y-6"></div>
+  </section>
+
+  <!-- ============ 录入页 ============ -->
+  <section id="view-create" class="view hidden">
+    <h1 class="text-xl font-bold mb-6 text-stone-900">录入一条提示词</h1>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="space-y-4">
+        <div>
+          <label class="text-sm text-stone-500 block mb-1.5">任务名 <span class="text-stone-400">（同一任务可挂多个变体）</span></label>
+          <input id="f-task" type="text" placeholder="例如：写周报" class="w-full px-4 py-2.5 rounded-xl bg-white border border-stone-200 focus:border-amber-500 focus:outline-none transition">
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="text-sm text-stone-500 block mb-1.5">变体名</label>
+            <input id="f-variant" type="text" value="标准版" class="w-full px-4 py-2.5 rounded-xl bg-white border border-stone-200 focus:border-amber-500 focus:outline-none transition">
+          </div>
+          <div>
+            <label class="text-sm text-stone-500 block mb-1.5">分类 <span class="text-stone-400">（单选）</span></label>
+            <select id="f-category" class="w-full px-4 py-2.5 rounded-xl bg-white border border-stone-200 focus:border-amber-500 focus:outline-none transition">
+              <option value="">不分类</option>
+              <option value="办公沟通">办公沟通</option>
+              <option value="学习写作">学习写作</option>
+              <option value="求职面试">求职面试</option>
+              <option value="编程开发">编程开发</option>
+              <option value="决策生活">决策生活</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="text-sm text-stone-500 block mb-1.5">标签 <span class="text-stone-400">（点选已有，或输入新标签回车添加）</span></label>
+          <div id="tag-picker" class="flex flex-wrap gap-1.5 mb-2 min-h-[32px]"></div>
+          <input id="f-tags-new" type="text" placeholder="输入新标签，回车添加…" class="w-full px-4 py-2.5 rounded-xl bg-white border border-stone-200 focus:border-amber-500 focus:outline-none transition text-sm">
+        </div>
+        <div>
+          <label class="text-sm text-stone-500 block mb-1.5">什么时候用</label>
+          <input id="f-when" type="text" placeholder="例如：投递前针对 JD 改简历时" class="w-full px-4 py-2.5 rounded-xl bg-white border border-stone-200 focus:border-amber-500 focus:outline-none transition">
+        </div>
+        <div>
+          <label class="text-sm text-stone-500 block mb-1.5">提示词正文 <span class="text-stone-400">（变量用 {{变量名}} 占位）</span></label>
+          <textarea id="f-content" rows="10" placeholder="你是一位…" class="w-full px-4 py-3 rounded-xl bg-white border border-stone-200 focus:border-amber-500 focus:outline-none transition mono text-sm leading-relaxed"></textarea>
+        </div>
+        <div class="flex gap-3">
+          <button id="ai-btn" class="flex-1 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-sm transition">✨ AI 帮我完善</button>
+          <button id="save-btn" class="flex-1 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-white font-medium transition shadow-sm">保存</button>
+        </div>
+      </div>
+      <div id="ai-panel" class="rounded-2xl border border-stone-200 bg-white p-5 min-h-[300px]">
+        <p class="text-stone-400 text-sm">点「AI 帮我完善」，这里会显示抽变量和优化建议。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 统计页 ============ -->
+  <section id="view-stats" class="view hidden">
+    <h1 class="text-xl font-bold mb-6 text-stone-900">统计</h1>
+    <div id="stats-cards" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8"></div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="rounded-2xl border border-stone-200 bg-white p-5">
+        <h3 class="font-semibold mb-3 text-stone-900">标签分布</h3>
+        <div id="tag-dist" class="space-y-2"></div>
+      </div>
+      <div class="rounded-2xl border border-stone-200 bg-white p-5">
+        <h3 class="font-semibold mb-3 text-stone-900">最近采用</h3>
+        <div id="recent-events" class="space-y-2"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- 详情弹窗 -->
+<div id="modal" class="hidden fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center p-5">
+  <div class="bg-[#fffdf9] border border-stone-200 rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 fade-in shadow-xl">
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// 后端地址解析优先级：
+// 1. 显式配置（localStorage.promptVaultApi，如 http://127.0.0.1:8000）
+// 2. 页面挂在后端 /app 下 → 同源，直接用 origin
+// 3. 否则（file:// 双击、或 8080 静态服务器）→ 回落到本机 8000
+const API = localStorage.getItem("promptVaultApi") ||
+  (location.pathname.startsWith("/app") ? location.origin : "http://127.0.0.1:8000");
+let TOKEN = localStorage.getItem("promptVaultToken") || "";
+let cache = { prompts: null, tasks: null };
+
+function renderTokenBtn() {
+  document.getElementById("token-btn").textContent = TOKEN ? "Token 已设置" : "设置 Token";
+}
+document.getElementById("token-btn").onclick = () => {
+  const v = prompt("填写 API_TOKEN（后端未配置则留空）：", TOKEN);
+  if (v === null) return;
+  TOKEN = v.trim();
+  localStorage.setItem("promptVaultToken", TOKEN);
+  renderTokenBtn();
+  cache = { prompts: null, tasks: null };
+};
+renderTokenBtn();
+
+async function api(path, opts = {}) {
+  const { headers: extra, ...rest } = opts;
+  const headers = { "Content-Type": "application/json", ...(extra || {}) };
+  if (TOKEN) headers["Authorization"] = "Bearer " + TOKEN;
+  const res = await fetch(API + path, { ...rest, headers });
+  if (!res.ok) {
+    let msg = res.status + " " + res.statusText;
+    try { const j = await res.json(); msg = j.detail || msg; } catch {}
+    throw new Error(msg);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+/* ---------- 导航 ---------- */
+function switchTab(name) {
+  document.querySelectorAll(".view").forEach(v => v.classList.add("hidden"));
+  document.getElementById("view-" + name).classList.remove("hidden");
+  document.querySelectorAll(".tab").forEach(t => {
+    const on = t.dataset.tab === name;
+    t.className = "tab px-3.5 py-1.5 rounded-lg font-medium transition " +
+      (on ? "bg-amber-100 text-amber-700" : "text-stone-500 hover:text-stone-900 hover:bg-stone-100");
+  });
+  if (name === "library") loadLibrary();
+  if (name === "stats") loadStats();
+  if (name === "create") loadTags();
+}
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => switchTab(t.dataset.tab));
+
+/* ---------- 检索 ---------- */
+async function doSearch() {
+  const q = document.getElementById("search-input").value.trim();
+  const box = document.getElementById("search-results");
+  if (!q) { box.innerHTML = ""; return; }
+  box.innerHTML = '<p class="text-center text-stone-400 py-10">检索中…</p>';
+  try {
+    const hits = await api("/api/search", { method: "POST", body: JSON.stringify({ query: q, top_k: 8 }) });
+    if (!hits.length) {
+      box.innerHTML = '<p class="text-center text-stone-400 py-10">没找到相关提示词，去「录入」加一条吧。</p>';
+      return;
+    }
+    box.innerHTML = hits.map((h, i) => {
+      const e = h.entry;
+      const srcs = (h.sources || []).map(s =>
+        s === "dense" ? '<span class="px-1.5 py-0.5 rounded text-[11px] bg-amber-100 text-amber-700">语义</span>'
+                       : '<span class="px-1.5 py-0.5 rounded text-[11px] bg-emerald-100 text-emerald-700">关键词</span>'
+      ).join(" ");
+      const rank = i === 0 ? "text-amber-600" : "text-stone-300";
+      return `
+      <div class="result-card rounded-2xl border border-stone-200 bg-white p-5 hover:border-amber-400 hover:shadow-md transition cursor-pointer mb-4"
+           onclick="openPrompt('${e.id}')">
+        <div class="flex items-start justify-between gap-4">
+          <div class="flex-1">
+            <div class="flex items-center gap-2.5 mb-1.5">
+              <span class="${rank} mono text-sm font-semibold">#${i+1}</span>
+              <span class="font-semibold text-stone-900">${esc(e.name)}</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-stone-100 text-stone-500">${esc(e.variant || "标准版")}</span>
+            </div>
+            <div class="text-sm text-stone-500 mb-2">${esc(e.when_to_use || e.scenario || "")}</div>
+            <div class="flex items-center gap-2 flex-wrap">
+              ${(e.tags || []).map(t => `<span class="text-xs px-2 py-0.5 rounded-full border border-stone-200 text-stone-500">${esc(t)}</span>`).join("")}
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-2xl font-bold ${i === 0 ? "text-amber-600" : "text-stone-400"}">${(h.score * 100).toFixed(0)}<span class="text-sm">%</span></div>
+            <div class="flex gap-1 justify-end mt-1">${srcs}</div>
+            <div class="text-[11px] text-stone-400 mt-1">语义#${h.dense_rank ?? "-"} · 关键词#${h.bm25_rank ?? "-"}</div>
+          </div>
+        </div>
+        <button class="adopt-btn mt-3 text-xs px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition"
+          data-id="${esc(e.id)}" data-query="${esc(q)}">采用这条</button>
+      </div>`;
+    }).join("");
+  } catch (err) {
+    box.innerHTML = `<p class="text-center text-red-500 py-10">${esc(err.message)}</p>`;
+  }
+}
+document.getElementById("search-btn").onclick = doSearch;
+document.getElementById("search-input").addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
+
+/* ---------- 库 ---------- */
+const CATEGORIES = ["办公沟通", "学习写作", "求职面试", "编程开发", "决策生活"];
+let activeCategory = null;
+
+function categoryOf(p) {
+  return (p.tags || []).find(t => CATEGORIES.includes(t)) || null;
+}
+
+function renderCatFilter() {
+  const counts = {};
+  (cache.prompts || []).forEach(p => {
+    const c = categoryOf(p);
+    if (c) counts[c] = (counts[c] || 0) + 1;
+  });
+  const bar = document.getElementById("cat-filter");
+  const chip = (label, key, active) =>
+    `<button data-cat="${key}" class="px-3 py-1.5 rounded-lg text-sm font-medium transition ${
+      active ? "bg-amber-500 text-white" : "bg-white border border-stone-200 text-stone-600 hover:border-amber-400"
+    }">${label}${counts[key] ? ` <span class="opacity-70">${counts[key]}</span>` : ""}</button>`;
+  bar.innerHTML = chip("全部", "", !activeCategory) +
+    CATEGORIES.map(c => chip(c, c, activeCategory === c)).join("");
+  bar.querySelectorAll("button").forEach(b => {
+    b.onclick = () => {
+      activeCategory = b.dataset.cat || null;
+      renderLibrary();
+    };
+  });
+}
+
+function renderLibrary() {
+  const box = document.getElementById("task-groups");
+  const tasks = cache.tasks || [];
+  const prompts = cache.prompts || [];
+  const byTask = {};
+  prompts.forEach(p => { (byTask[p.task_id] = byTask[p.task_id] || []).push(p); });
+
+  const visibleTasks = tasks.filter(t => {
+    if (!activeCategory) return true;
+    return (byTask[t.task_id] || []).some(p => categoryOf(p) === activeCategory);
+  });
+
+  if (!visibleTasks.length) {
+    box.innerHTML = `<p class="text-center text-stone-400 py-10">这个分类下还没有提示词，去「录入」加一条吧。</p>`;
+    return;
+  }
+
+  box.innerHTML = visibleTasks.map(t => {
+    const variants = byTask[t.task_id] || [];
+    return `
+    <div class="rounded-2xl border border-stone-200 bg-white p-5">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="font-semibold text-lg text-stone-900">${esc(t.name)}</h3>
+        </div>
+        <span class="text-xs px-2.5 py-1 rounded-full bg-stone-100 text-stone-500">${variants.length} 个变体</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        ${variants.map(p => `
+          <div class="rounded-xl border border-stone-200 bg-stone-50/50 p-4 hover:border-amber-400 hover:bg-amber-50/40 transition cursor-pointer"
+               onclick="openPrompt('${p.id}')">
+            <div class="flex items-center gap-2 mb-1.5">
+              <span class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">${esc(p.variant || "标准版")}</span>
+              <span class="text-xs text-stone-500">★ ${p.rating}</span>
+              <span class="text-xs text-stone-400 ml-auto">用 ${p.usage_count} 次</span>
+            </div>
+            <div class="text-sm text-stone-500 line-clamp-2">${esc(p.when_to_use || p.scenario || "")}</div>
+          </div>`).join("")}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function loadLibrary() {
+  const box = document.getElementById("task-groups");
+  try {
+    const [tasks, prompts] = await Promise.all([api("/api/tasks"), api("/api/prompts")]);
+    cache.tasks = tasks; cache.prompts = prompts;
+    renderCatFilter();
+    renderLibrary();
+  } catch (err) {
+    box.innerHTML = `<p class="text-red-500">${esc(err.message)}</p>`;
+  }
+}
+
+/* ---------- 详情 ---------- */
+async function openPrompt(id) {
+  try {
+    const e = await api("/api/prompts/" + id);
+    const vars = (e.variables || []).map(v => `<code class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 mono text-xs">{{${esc(v)}}}</code>`).join(" ");
+    document.getElementById("modal-body").innerHTML = `
+      <div class="flex items-start justify-between mb-4">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="text-lg font-semibold text-stone-900">${esc(e.name)}</span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">${esc(e.variant || "标准版")}</span>
+          </div>
+          <div class="text-sm text-stone-500">${esc(e.when_to_use || e.scenario || "")}</div>
+        </div>
+        <button onclick="closeModal()" class="text-stone-400 hover:text-stone-900 text-xl leading-none">×</button>
+      </div>
+      <div class="flex items-center gap-2 mb-4 flex-wrap">
+        ${(e.tags || []).map(t => `<span class="text-xs px-2 py-0.5 rounded-full border border-stone-200 text-stone-500">${esc(t)}</span>`).join("")}
+        <span class="text-xs text-stone-400 ml-auto">★ ${e.rating} · 用 ${e.usage_count} 次</span>
+      </div>
+      ${vars ? `<div class="text-sm text-stone-500 mb-3">变量：${vars}</div>` : ""}
+      <pre class="whitespace-pre-wrap bg-stone-50 rounded-xl p-4 text-sm leading-relaxed mono text-stone-700 border border-stone-200">${esc(e.content)}</pre>
+      <div class="mt-5 flex gap-3">
+        <button id="modal-copy" class="px-4 py-2 rounded-lg bg-white hover:bg-stone-50 border border-stone-200 text-sm transition">复制正文</button>
+        <button id="modal-adopt" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-sm font-medium transition">采用这条</button>
+      </div>`;
+    document.getElementById("modal-copy").onclick = () => copyText(e.content);
+    document.getElementById("modal-adopt").onclick = () => adopt(e.id, "");
+    document.getElementById("modal").classList.remove("hidden");
+  } catch (err) { alert(err.message); }
+}
+function closeModal() { document.getElementById("modal").classList.add("hidden"); }
+document.getElementById("modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
+
+/* ---------- 采用 ---------- */
+document.getElementById("search-results").addEventListener("click", (e) => {
+  const btn = e.target.closest(".adopt-btn");
+  if (!btn) return;
+  e.stopPropagation();
+  adopt(btn.dataset.id, btn.dataset.query || "");
+});
+
+async function adopt(id, query) {
+  try {
+    const r = await api(`/api/prompts/${id}/use`, { method: "POST", body: JSON.stringify({ query }) });
+    alert("已记录采用 ✓（累计使用 " + r.usage_count + " 次）");
+  } catch (err) { alert(err.message); }
+}
+
+/* ---------- 录入 ---------- */
+// 标签选择器：从已有标签里点选，也可输入新标签新增
+let allTags = [];       // 所有已有标签（含 category）
+let selectedTags = [];  // 当前选中的标签（不含 category，category 单独用下拉框）
+
+async function loadTags() {
+  try {
+    const tags = await api("/api/tags");
+    // 过滤掉五类 category，它们单独用下拉框选，避免和 tags 混在一起
+    allTags = (tags || []).map(x => x.tag).filter(t => !CATEGORIES.includes(t));
+    renderTagPicker();
+  } catch (err) { /* 静默降级：加载不到就允许纯手输 */ }
+}
+
+function renderTagPicker() {
+  const box = document.getElementById("tag-picker");
+  const chips = allTags.map(t => {
+    const on = selectedTags.includes(t);
+    return `<button data-tag="${esc(t)}" class="px-2.5 py-1 rounded-full text-xs font-medium transition border ${
+      on ? "bg-amber-500 text-white border-amber-500"
+         : "bg-white border-stone-200 text-stone-600 hover:border-amber-400"
+    }">${esc(t)}</button>`;
+  });
+  // 已选中但不在 allTags 里的（手输新增的）也要显示，放最前面
+  const extra = selectedTags.filter(t => !allTags.includes(t)).map(t =>
+    `<button data-tag="${esc(t)}" class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500 text-white border border-amber-500">${esc(t)} ×</button>`
+  );
+  box.innerHTML = extra.join("") + chips.join("");
+  if (!box.innerHTML) {
+    box.innerHTML = '<span class="text-xs text-stone-400">暂无已有标签，直接输入新标签即可</span>';
+  }
+  box.querySelectorAll("button").forEach(b => {
+    b.onclick = () => toggleTag(b.dataset.tag);
+  });
+}
+
+function toggleTag(tag) {
+  const i = selectedTags.indexOf(tag);
+  if (i >= 0) selectedTags.splice(i, 1);
+  else selectedTags.push(tag);
+  renderTagPicker();
+}
+
+function addNewTag(tag) {
+  tag = tag.trim();
+  if (!tag) return;
+  if (!selectedTags.includes(tag)) selectedTags.push(tag);
+  if (!allTags.includes(tag)) allTags.push(tag);
+  renderTagPicker();
+}
+
+document.getElementById("f-tags-new").addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    addNewTag(e.target.value);
+    e.target.value = "";
+  }
+});
+
+function resetTagPicker() {
+  selectedTags = [];
+  renderTagPicker();
+}
+
+document.getElementById("ai-btn").onclick = async () => {
+  const content = document.getElementById("f-content").value.trim();
+  const name = document.getElementById("f-task").value.trim();
+  if (!content) { alert("先写点正文再让 AI 完善"); return; }
+  const panel = document.getElementById("ai-panel");
+  panel.innerHTML = '<p class="text-stone-400 text-sm">AI 分析中…</p>';
+  try {
+    const r = await api("/api/suggest", { method: "POST", body: JSON.stringify({
+      name, content,
+      scenario: document.getElementById("f-when").value.trim(),
+      tags: [], variables: [],
+    })});
+    if (r.source && !r.source.startsWith("deepseek")) {
+      panel.innerHTML = `<p class="text-xs text-amber-600 mb-3">注：${esc(r.source)}</p>`;
+    } else {
+      panel.innerHTML = `<p class="text-xs text-emerald-600 mb-3">由模型生成</p>`;
+    }
+    panel.innerHTML += `
+      <div class="mb-3"><div class="text-xs text-stone-400 mb-1">变量</div>
+        <div class="flex gap-1.5 flex-wrap">${(r.variables || []).map(v => `<code class="text-xs px-2 py-0.5 rounded bg-amber-50 text-amber-700">${esc(v)}</code>`).join("") || '<span class="text-stone-400 text-xs">无</span>'}</div></div>
+      <div class="mb-3"><div class="text-xs text-stone-400 mb-1">建议</div><p class="text-sm text-stone-700">${esc(r.tip || "")}</p></div>
+      <div><div class="text-xs text-stone-400 mb-1">优化后正文</div>
+        <pre class="whitespace-pre-wrap bg-stone-50 rounded-lg p-3 text-xs mono text-stone-700">${esc(r.optimized || "")}</pre></div>`;
+  } catch (err) { panel.innerHTML = `<p class="text-red-500 text-sm">${esc(err.message)}</p>`; }
+};
+
+document.getElementById("save-btn").onclick = async () => {
+  const task = document.getElementById("f-task").value.trim();
+  const content = document.getElementById("f-content").value.trim();
+  if (!task || !content) { alert("任务名和正文不能为空"); return; }
+  // 标签 = 下拉框选的分类（若有）+ 点选/新增的标签
+  const category = document.getElementById("f-category").value;
+  const tags = [...selectedTags];
+  if (category && !tags.includes(category)) tags.push(category);
+  const payload = {
+    name: task,
+    task_name: task,
+    variant: document.getElementById("f-variant").value.trim() || "标准版",
+    when_to_use: document.getElementById("f-when").value.trim(),
+    scenario: document.getElementById("f-when").value.trim(),
+    content,
+    tags,
+  };
+  try {
+    const e = await api("/api/prompts", { method: "POST", body: JSON.stringify(payload) });
+    alert("已保存 ✓");
+    ["f-task","f-when","f-content"].forEach(id => document.getElementById(id).value = "");
+    document.getElementById("f-variant").value = "标准版";
+    document.getElementById("f-category").value = "";
+    document.getElementById("f-tags-new").value = "";
+    resetTagPicker();
+    loadTags(); // 保存后可能新增了标签，刷新可选列表
+    document.getElementById("ai-panel").innerHTML = '<p class="text-stone-400 text-sm">已保存，点「AI 帮我完善」可再次分析。</p>';
+    switchTab("library");
+  } catch (err) { alert(err.message); }
+};
+
+/* ---------- 统计 ---------- */
+async function loadStats() {
+  try {
+    const s = await api("/api/stats");
+    const cards = [
+      ["提示词", s.total], ["任务", s.tasks], ["总使用", s.total_usage], ["平均评分", s.avg_rating.toFixed(1)],
+    ];
+    document.getElementById("stats-cards").innerHTML = cards.map(([k, v]) => `
+      <div class="rounded-2xl border border-stone-200 bg-white p-5 text-center">
+        <div class="text-3xl font-bold text-amber-600">${v}</div>
+        <div class="text-sm text-stone-500 mt-1">${k}</div>
+      </div>`).join("");
+
+    const tags = s.top_tags || [];
+    const max = tags.length ? tags[0][1] : 1;
+    document.getElementById("tag-dist").innerHTML = tags.map(([t, n]) => `
+      <div class="flex items-center gap-3">
+        <span class="text-sm text-stone-500 w-16 shrink-0">${esc(t)}</span>
+        <div class="flex-1 h-2 rounded-full bg-stone-100 overflow-hidden">
+          <div class="h-full bg-gradient-to-r from-amber-400 to-orange-400" style="width:${(n/max*100).toFixed(0)}%"></div>
+        </div>
+        <span class="text-xs text-stone-400 w-6 text-right">${n}</span>
+      </div>`).join("") || '<p class="text-stone-400 text-sm">暂无数据</p>';
+
+    const evs = await api("/api/events?limit=10");
+    document.getElementById("recent-events").innerHTML = evs.map(ev => `
+      <div class="flex items-center justify-between text-sm py-1.5 border-b border-stone-100 last:border-0">
+        <span class="text-stone-500">${esc(ev.query || "（直接采用）")}</span>
+        <span class="text-xs text-stone-400 mono">${(ev.created_at || "").slice(0, 16).replace("T", " ")}</span>
+      </div>`).join("") || '<p class="text-stone-400 text-sm">暂无数据</p>';
+  } catch (err) {
+    document.getElementById("stats-cards").innerHTML = `<p class="text-red-500">${esc(err.message)}</p>`;
+  }
+}
+
+/* ---------- 工具 ---------- */
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+function copyText(t) { navigator.clipboard.writeText(t).then(() => alert("已复制")); }
+// 导出走 fetch 而不是 window.open：window.open 带不了 Authorization 头
+async function exportMd() {
+  try {
+    const res = await fetch(API + "/api/export", {
+      headers: TOKEN ? { "Authorization": "Bearer " + TOKEN } : {},
+    });
+    if (!res.ok) throw new Error(res.status + " " + res.statusText);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "prompts.md";
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    alert("导出失败：" + err.message);
+  }
+}
+
+/* ---------- 启动 ---------- */
+switchTab("search");
+</script>
+</body>
+</html>

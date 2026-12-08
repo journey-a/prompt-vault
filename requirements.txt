@@ -1,0 +1,12 @@
+fastapi>=0.115
+uvicorn>=0.30
+pydantic>=2.0
+# 1.4.1 的 Rust 绑定在 add() 时原生崩溃（0xC0000005），1.5.9 正常
+chromadb>=1.5.9
+sentence-transformers>=3.0
+streamlit>=1.30
+httpx>=0.27
+openai>=1.40
+jieba>=0.42
+rank-bm25>=0.2
+numpy>=1.24
